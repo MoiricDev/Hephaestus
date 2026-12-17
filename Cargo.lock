@@ -1732,6 +1732,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "hephaestus-cli"
+version = "0.1.1-alpha.1"
+dependencies = [
+ "hephaestus-core",
+ "hephaestus-jj",
+ "hephaestus-store",
+ "hephaestus-store-object",
+ "hephaestus-store-sqlite",
+ "hex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+]
+
+[[package]]
 name = "hephaestus-core"
 version = "0.1.1-alpha.1"
 dependencies = [
@@ -1817,8 +1834,11 @@ version = "0.1.1-alpha.1"
 dependencies = [
  "hephaestus-core",
  "hephaestus-store",
+ "hex",
  "rusqlite",
+ "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "zstd",
 ]

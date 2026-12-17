@@ -6,6 +6,7 @@ mod backend;
 mod cas_codec;
 mod cas_driver;
 mod git_bridge;
+mod repo_cli_ops;
 mod repo_index;
 mod repo_ops;
 
@@ -14,5 +15,6 @@ pub use backend::{
 };
 pub use cas_codec::CasFileManifest;
 pub use git_bridge::{GitSmartHttpBridge, pkt_line_frame};
+pub use repo_cli_ops::{JjCommitSummary, JjDiffEntry};
 pub use repo_index::JjOpSummary;
 pub use repo_ops::{JjCommitInput, JjCommitResult, JjRepoService, default_user_settings};

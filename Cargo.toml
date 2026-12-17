@@ -6,6 +6,7 @@ members = [
     "crates/adapters/hephaestus-store-sqlite",
     "crates/adapters/hephaestus-store-object",
     "crates/adapters/hephaestus-jj",
+    "crates/bin/hephaestus-cli",
     "crates/bin/hephaestus-server",
     "crates/bin/hephaestus-xtask",
 ]

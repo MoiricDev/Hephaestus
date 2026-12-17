@@ -26,11 +26,14 @@ mod crc64;
 pub mod decision_log;
 pub mod ids;
 pub mod jcs;
+pub mod lineage;
 pub mod ltx_format;
 pub mod mmr;
 pub mod oauth;
 pub mod observation_log;
 pub mod quota;
+pub mod secret_scrub;
+pub mod strict_json;
 pub mod time;
 
 pub use bao::{
@@ -63,6 +66,10 @@ pub use decision_log::{
 };
 pub use ids::{ChangeId, CommitId, IdError, OpId, RepoId};
 pub use jcs::{JcsError, canonicalize_json};
+pub use lineage::{
+    LineageError, LineageNode, LineageNodeDraft, LineageVerification, ModelSpecies,
+    build_lineage_node, compute_lineage_node_sha256, validate_lineage_draft, verify_lineage_dag,
+};
 pub use ltx_format::{
     LTX_CHECKSUM_FLAG, LTX_HEADER_SIZE, LTX_MAGIC, LTX_TRAILER_SIZE, LtxDocument, LtxError,
     LtxHeader, LtxPageFrame, LtxTrailer, compute_db_checksum, crc64_iso, crc64_iso_update,
@@ -86,4 +93,6 @@ pub use quota::{
     DAILY_TRANSFER_CAP_BYTES, DriveOpKind, DriveQuotaGovernor, MAX_UNITS_PER_MINUTE, QuotaDecision,
     WRITE_BURST_CAPACITY, WRITE_REFILL_PER_SEC,
 };
+pub use secret_scrub::{SecretFinding, scan_bytes_for_secrets, scan_files_for_secrets};
+pub use strict_json::{StrictJsonError, parse_strict_u64, validate_strict_json};
 pub use time::MonoTime;

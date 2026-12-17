@@ -1,0 +1,29 @@
+[package]
+name = "hephaestus-cli"
+description = "Composable private knowledge & code VCS, standalone Litestream LTX1 SQLite replication, and cryptographic model lineage CLI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "hephaestus"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+hephaestus-core.workspace = true
+hephaestus-jj.workspace = true
+hephaestus-store.workspace = true
+hephaestus-store-object.workspace = true
+hephaestus-store-sqlite.workspace = true
+hex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
