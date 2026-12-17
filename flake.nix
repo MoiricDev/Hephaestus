@@ -35,7 +35,7 @@
 
           meta = with pkgs.lib; {
             description = "Authoritative Jujutsu (jj) storage backend and IPv6 Ed25519 mTLS QUIC server";
-            homepage = "https://github.com/kmosoti/Hephaestus";
+            homepage = "https://github.com/MoiricDev/Hephaestus";
             license = licenses.asl20;
             mainProgram = "hephaestus-server";
             platforms = platforms.linux;
@@ -47,6 +47,7 @@
 
       nixosModules = {
         hephaestus = import ./nix/modules/hephaestus.nix;
+        hephaestus-vault = import ./nix/modules/hephaestus-vault.nix;
         default = self.nixosModules.hephaestus;
       };
 
