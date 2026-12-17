@@ -42,6 +42,36 @@
           };
         };
 
+        hephaestus-cli = pkgs.rustPlatform.buildRustPackage {
+          pname = "hephaestus-cli";
+          version = "0.1.1-alpha.1";
+          src = self;
+
+          cargoLock = {
+            lockFile = ./Cargo.lock;
+          };
+
+          cargoBuildFlags = [ "-p" "hephaestus-cli" "--bin" "hephaestus" ];
+          cargoTestFlags = [ "-p" "hephaestus-cli" ];
+
+          nativeBuildInputs = with pkgs; [
+            pkg-config
+          ];
+
+          buildInputs = with pkgs; [
+            sqlite
+            zstd
+          ];
+
+          meta = with pkgs.lib; {
+            description = "Composable private VCS, standalone Litestream LTX1 replication, and model lineage CLI";
+            homepage = "https://github.com/MoiricDev/Hephaestus";
+            license = licenses.asl20;
+            mainProgram = "hephaestus";
+            platforms = platforms.linux;
+          };
+        };
+
         default = self.packages.${system}.hephaestus-server;
       });
 

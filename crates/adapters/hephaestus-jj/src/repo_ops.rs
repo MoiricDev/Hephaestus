@@ -1,8 +1,10 @@
 //! Jujutsu (`jj-lib`) repository lifecycle, commit creation, OpLog traversal, and CAS indexing.
 
-use crate::backend::{HephaestusBackend, hephaestus_store_factories};
+use crate::backend::{
+    HephaestusBackend, hephaestus_store_factories, hephaestus_store_factories_with_cas,
+};
 use futures::{AsyncReadExt as _, StreamExt as _};
-use hephaestus_store::StoreError;
+use hephaestus_store::{CatalogStore, ObjectBackend, StoreError};
 use jj_lib::backend::{CopyId, TreeValue};
 use jj_lib::config::{ConfigLayer, ConfigSource, StackedConfig};
 use jj_lib::default_backend_factories::default_working_copy_factories;
@@ -68,6 +70,7 @@ pub struct JjCommitResult {
 #[derive(Clone)]
 pub struct JjRepoService {
     settings: UserSettings,
+    cas_ports: Option<(Arc<dyn CatalogStore>, Arc<dyn ObjectBackend>)>,
 }
 
 impl JjRepoService {
@@ -75,6 +78,20 @@ impl JjRepoService {
     pub fn new(user_name: &str, user_email: &str) -> Result<Self, StoreError> {
         Ok(Self {
             settings: default_user_settings(user_name, user_email)?,
+            cas_ports: None,
+        })
+    }
+
+    /// Constructs a service wired directly to live `CatalogStore` and `ObjectBackend` CAS ports.
+    pub fn with_cas(
+        user_name: &str,
+        user_email: &str,
+        catalog: Arc<dyn CatalogStore>,
+        objects: Arc<dyn ObjectBackend>,
+    ) -> Result<Self, StoreError> {
+        Ok(Self {
+            settings: default_user_settings(user_name, user_email)?,
+            cas_ports: Some((catalog, objects)),
         })
     }
 
@@ -87,9 +104,17 @@ impl JjRepoService {
     /// Initializes a workspace backed by [`HephaestusBackend`].
     pub async fn init_hephaestus_repo(&self, root: &Path) -> Result<Arc<ReadonlyRepo>, StoreError> {
         std::fs::create_dir_all(root).map_err(|e| jj_err("create repo root", e))?;
-        let init: &BackendInitializer = &|_settings, store_path| {
-            Ok(Box::new(HephaestusBackend::init(store_path)) as Box<dyn jj_lib::backend::Backend>)
+        let cas_ports = self.cas_ports.clone();
+        let init_fn = move |_settings: &UserSettings, store_path: &Path| {
+            let backend = match &cas_ports {
+                Some((cat, obj)) => {
+                    HephaestusBackend::with_cas_ports(Arc::clone(cat), Arc::clone(obj))
+                }
+                None => HephaestusBackend::init(store_path),
+            };
+            Ok(Box::new(backend) as Box<dyn jj_lib::backend::Backend>)
         };
+        let init: &BackendInitializer = &init_fn;
         let signer = signer_from_settings(&self.settings).map_err(|e| jj_err("signer", e))?;
         let (_ws, repo) = Workspace::init_with_backend(
             &self.settings,
@@ -121,7 +146,12 @@ impl JjRepoService {
     }
 
     fn open_repo_loader(&self, root: &Path) -> Result<(WorkspaceNameBuf, RepoLoader), StoreError> {
-        let factories = hephaestus_store_factories();
+        let factories = match &self.cas_ports {
+            Some((cat, obj)) => {
+                hephaestus_store_factories_with_cas(Arc::clone(cat), Arc::clone(obj))
+            }
+            None => hephaestus_store_factories(),
+        };
         let wc_factories = default_working_copy_factories();
         let loader = DefaultWorkspaceLoaderFactory
             .create(root)
@@ -164,13 +194,22 @@ impl JjRepoService {
         root: &Path,
         input: &JjCommitInput,
     ) -> Result<JjCommitResult, StoreError> {
-        let svc = self.clone();
-        let root_buf = root.to_path_buf();
-        let input_owned = input.clone();
+        self.commit_tree_with_mode(root, input, false).await
+    }
+
+    pub(crate) async fn commit_tree_with_mode(
+        &self,
+        root: &Path,
+        input: &JjCommitInput,
+        replace_tree: bool,
+    ) -> Result<JjCommitResult, StoreError> {
+        let (svc, root_buf, input_owned) = (self.clone(), root.to_path_buf(), input.clone());
         tokio::task::spawn_blocking(move || {
-            futures::executor::block_on(
-                svc.commit_files_and_bookmark_inner(&root_buf, &input_owned),
-            )
+            futures::executor::block_on(svc.commit_files_and_bookmark_inner(
+                &root_buf,
+                &input_owned,
+                replace_tree,
+            ))
         })
         .await
         .map_err(|e| jj_err("join commit", e))?
@@ -180,6 +219,7 @@ impl JjRepoService {
         &self,
         root: &Path,
         input: &JjCommitInput,
+        replace_tree: bool,
     ) -> Result<JjCommitResult, StoreError> {
         let repo = self.load_repo_local(root).await?;
         let store = repo.store();
@@ -193,7 +233,7 @@ impl JjRepoService {
             .cloned()
             .unwrap_or_else(|| store.root_commit_id().clone());
 
-        let base_tree = if parent_id == *store.root_commit_id() {
+        let base_tree = if replace_tree || parent_id == *store.root_commit_id() {
             store.empty_merged_tree()
         } else {
             store
@@ -264,9 +304,8 @@ impl JjRepoService {
         root: &Path,
         commit_id_hex: &str,
     ) -> Result<BTreeMap<String, Vec<u8>>, StoreError> {
-        let svc = self.clone();
-        let root_buf = root.to_path_buf();
-        let hex_owned = commit_id_hex.to_owned();
+        let (svc, root_buf, hex_owned) =
+            (self.clone(), root.to_path_buf(), commit_id_hex.to_owned());
         tokio::task::spawn_blocking(move || {
             futures::executor::block_on(svc.read_commit_files_inner(&root_buf, &hex_owned))
         })
@@ -287,8 +326,7 @@ impl JjRepoService {
             .store()
             .get_commit(&commit_id)
             .map_err(|e| jj_err("get commit", e))?;
-        let tree = commit.tree();
-        let mut entries = tree.entries();
+        let mut entries = commit.tree().entries();
         let mut out = BTreeMap::new();
         while let Some((path, value_res)) = entries.next().await {
             let value = value_res.map_err(|e| jj_err("tree entry", e))?;
