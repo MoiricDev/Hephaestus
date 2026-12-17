@@ -9,18 +9,24 @@ The workspace enforces strict inward dependency flow checked by `cargo xtask che
 ```mermaid
 flowchart LR
     srv["hephaestus-server (IPv6 QUIC + Streaming Git HTTP + LTX1 Shipper)"]
+    cli["hephaestus-cli (Private VCS, Standalone LTX1, Model Lineage DAG)"]
     xt["hephaestus-xtask (Layers, Purity, Pins, .deb/.tar.zst)"]
     sq["hephaestus-store-sqlite (spawn_blocking WAL + MMR + LTX1)"]
     obj["hephaestus-store-object (Range GRNB0002 + object_store + Drive)"]
     jj["hephaestus-jj (Native FastCDC/BLAKE3 CAS Backend + Git Bridge)"]
     ports["hephaestus-store (ObjectBackend::get_range, CatalogStore, LogStore, WebhookSink)"]
-    core["hephaestus-core (#![no_std] + alloc, FastCDC, Bao, MMR, JCS, LTX1)"]
+    core["hephaestus-core (#![no_std] + alloc, FastCDC, Bao, MMR, JCS, LTX1, Lineage, Scrub)"]
 
     srv --> sq
     srv --> obj
     srv --> jj
     srv --> ports
     srv --> core
+    cli --> sq
+    cli --> obj
+    cli --> jj
+    cli --> ports
+    cli --> core
     sq --> ports
     sq --> core
     obj --> ports
