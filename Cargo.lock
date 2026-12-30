@@ -1806,6 +1806,7 @@ dependencies = [
  "hephaestus-store",
  "object_store",
  "reqwest",
+ "rustix",
  "serde",
  "serde_json",
  "tokio",

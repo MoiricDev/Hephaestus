@@ -141,6 +141,7 @@ impl CatalogStore for MemCatalog {
                 idempotency_count: 0,
                 decision_count: 0,
                 observation_count: 0,
+                lineage_count: 0,
             })
         })
     }
