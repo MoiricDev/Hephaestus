@@ -4,6 +4,8 @@
 
 mod catalog;
 mod decision_logs;
+mod lineage_logs;
+mod lineage_rows;
 mod log_rows;
 mod ltx;
 mod mmr_store;

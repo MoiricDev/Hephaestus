@@ -108,6 +108,32 @@ pub(crate) fn init_schema(conn: &Connection) -> Result<(), StoreError> {
              ON observations (repo_id, commit_id, seq);
          CREATE INDEX IF NOT EXISTS idx_observations_kind
              ON observations (repo_id, kind, seq);
+         CREATE TABLE IF NOT EXISTS lineage_edges (
+             repo_id TEXT NOT NULL,
+             seq INTEGER NOT NULL,
+             edge_id TEXT NOT NULL,
+             prev_hash BLOB NOT NULL,
+             record_hash BLOB NOT NULL,
+             mmr_root BLOB NOT NULL,
+             parent_digests_json TEXT NOT NULL,
+             child_digest BLOB NOT NULL,
+             change_id TEXT NOT NULL,
+             commit_id TEXT NOT NULL,
+             op_id TEXT NOT NULL,
+             op_kind TEXT NOT NULL,
+             hypothesis_id TEXT NOT NULL,
+             paired_deltas_json TEXT NOT NULL,
+             verdict TEXT NOT NULL,
+             o11y_custody_uri TEXT NOT NULL,
+             residual TEXT NOT NULL,
+             recorded_at_ms INTEGER NOT NULL,
+             PRIMARY KEY (repo_id, seq),
+             UNIQUE (repo_id, edge_id)
+         );
+         CREATE INDEX IF NOT EXISTS idx_lineage_hypothesis
+             ON lineage_edges (repo_id, hypothesis_id, seq);
+         CREATE INDEX IF NOT EXISTS idx_lineage_child
+             ON lineage_edges (repo_id, child_digest, seq);
          CREATE TABLE IF NOT EXISTS mmr_nodes (
              repo_id TEXT NOT NULL,
              stream_kind TEXT NOT NULL,

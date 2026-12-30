@@ -104,6 +104,9 @@ pub struct CatalogStats {
     pub decision_count: u64,
     /// Orthogonal Observation Log records across repositories.
     pub observation_count: u64,
+    /// Phylogenetic Lineage DAG edge records across repositories.
+    #[serde(default)]
+    pub lineage_count: u64,
 }
 
 /// Authoritative bookmark / commit reference tracked for a repository.

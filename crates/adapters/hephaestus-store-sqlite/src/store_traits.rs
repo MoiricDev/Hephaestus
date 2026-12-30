@@ -6,14 +6,18 @@ use crate::catalog::{
     upsert_ref_idempotent_sync, upsert_ref_sync,
 };
 use crate::decision_logs::{append_decision_sync, query_decisions_sync, verify_decisions_sync};
+use crate::lineage_logs::{
+    append_lineage_sync, lineage_inclusion_proof_sync, query_lineage_sync, verify_lineage_sync,
+};
 use crate::ltx::export_ltx_snapshot_zstd_sync;
 use crate::observation_logs::{
     append_observation_sync, query_observations_sync, verify_observations_sync,
 };
 use crate::store::SqliteStore;
 use hephaestus_core::{
-    BlobDigest, ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, ObservationDraft,
-    ObservationFilter, ObservationRecord, RepoId, SealedBundle,
+    BlobDigest, ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, LineageEdgeDraft,
+    LineageEdgeRecord, LineageFilter, MmrProof, ObservationDraft, ObservationFilter,
+    ObservationRecord, RepoId, SealedBundle,
 };
 use hephaestus_store::{
     BlobLocation, BoxFuture, CatalogStats, CatalogStore, CommitRef, IdempotentReceipt, LogStore,
@@ -203,6 +207,51 @@ impl LogStore for SqliteStore {
         let repo = repo_id.clone();
         Box::pin(async move {
             self.run_verify_blocking(move |conn| verify_observations_sync(conn, &repo))
+                .await
+        })
+    }
+
+    fn append_lineage<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        draft: LineageEdgeDraft,
+    ) -> BoxFuture<'a, Result<LineageEdgeRecord, StoreError>> {
+        let repo = repo_id.clone();
+        Box::pin(async move {
+            self.run_blocking(move |st| append_lineage_sync(&mut st.conn, &repo, draft))
+                .await
+        })
+    }
+
+    fn query_lineage<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        filter: &'a LineageFilter,
+    ) -> BoxFuture<'a, Result<Vec<LineageEdgeRecord>, StoreError>> {
+        let repo = repo_id.clone();
+        let f = filter.clone();
+        Box::pin(async move {
+            self.run_read_blocking(move |conn| query_lineage_sync(conn, &repo, &f))
+                .await
+        })
+    }
+
+    fn verify_lineage<'a>(&'a self, repo_id: &'a RepoId) -> BoxFuture<'a, Result<u64, StoreError>> {
+        let repo = repo_id.clone();
+        Box::pin(async move {
+            self.run_verify_blocking(move |conn| verify_lineage_sync(conn, &repo))
+                .await
+        })
+    }
+
+    fn lineage_inclusion_proof<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        seq: u64,
+    ) -> BoxFuture<'a, Result<MmrProof, StoreError>> {
+        let repo = repo_id.clone();
+        Box::pin(async move {
+            self.run_read_blocking(move |conn| lineage_inclusion_proof_sync(conn, &repo, seq))
                 .await
         })
     }
