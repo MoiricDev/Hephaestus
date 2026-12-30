@@ -48,6 +48,11 @@ pub(crate) struct SliceParams {
     pub(crate) len: u64,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct StreamerLeaseBody {
+    pub(crate) active: bool,
+}
+
 pub(crate) fn lineage_routes() -> Router<HttpBridgeState> {
     Router::new()
         .route("/v1/lineage", post(append_lineage))
@@ -59,6 +64,10 @@ pub(crate) fn lineage_routes() -> Router<HttpBridgeState> {
         .route(
             "/v1/subcheckpoints/{manifest_hash}/slice",
             get(get_subcheckpoint_slice),
+        )
+        .route(
+            "/v1/streamer-lease",
+            get(get_streamer_lease).post(post_streamer_lease),
         )
 }
 
@@ -203,4 +212,17 @@ async fn get_subcheckpoint_slice(
         .await
         .map(Bytes::from)
         .map_err(map_err)
+}
+
+async fn get_streamer_lease(State(state): State<HttpBridgeState>) -> Json<serde_json::Value> {
+    let paused = state.eng.is_background_bundling_paused();
+    Json(serde_json::json!({ "active": paused, "background_bundling_paused": paused }))
+}
+
+async fn post_streamer_lease(
+    State(state): State<HttpBridgeState>,
+    Json(body): Json<StreamerLeaseBody>,
+) -> Json<serde_json::Value> {
+    let paused = state.eng.set_background_bundling_paused(body.active);
+    Json(serde_json::json!({ "active": paused, "background_bundling_paused": paused }))
 }

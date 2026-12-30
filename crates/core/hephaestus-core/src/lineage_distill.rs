@@ -4,6 +4,7 @@ use crate::cas::BlobDigest;
 use crate::decision_log::{DecisionRecord, DecisionStatus};
 use crate::ids::RepoId;
 use crate::lineage::{LineageEdgeRecord, LineageOpKind, LineageVerdict};
+use crate::lineage_envelope::{EnvelopeTaintStatus, extract_hardware_envelope};
 use crate::observation_log::ObservationRecord;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -55,6 +56,18 @@ fn clean(raw: &str) -> String {
     raw.replace('!', ".").replace('\n', " ")
 }
 
+fn count_tainted_edges(edges: &[LineageEdgeRecord]) -> usize {
+    edges
+        .iter()
+        .filter(|e| {
+            matches!(
+                extract_hardware_envelope(&e.paired_deltas_json),
+                Ok(Some(stamp)) if matches!(stamp.evaluate_taint(), EnvelopeTaintStatus::ConfinedEnvelopeTainted { .. })
+            )
+        })
+        .count()
+}
+
 fn mmr_line(
     decisions: &[DecisionRecord],
     observations: &[ObservationRecord],
@@ -69,10 +82,11 @@ fn mmr_line(
     let l = edges
         .last()
         .map_or_else(|| String::from("none"), |r| short_hex(&r.mmr_root));
+    let tainted = count_tainted_edges(edges);
     let mut out = String::new();
     let _ = write!(
         out,
-        "Verified streams: decisions `{d}`, observations `{o}`, lineage `{l}`."
+        "Verified streams: decisions `{d}`, observations `{o}`, lineage `{l}` (tainted envelope edges: {tainted})."
     );
     out
 }

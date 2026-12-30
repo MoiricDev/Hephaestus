@@ -212,6 +212,7 @@ pub fn validate_lineage_draft(draft: &LineageEdgeDraft) -> Result<(), ChainError
     canonicalize_json(&draft.paired_deltas_json).map_err(|e| ChainError::InvalidMetadataJson {
         detail: e.to_string(),
     })?;
+    crate::lineage_envelope::enforce_clean_promotion_envelope(draft)?;
     Ok(())
 }
 

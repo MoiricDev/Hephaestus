@@ -9,6 +9,7 @@ use hephaestus_store::{LogStore, StoreError};
 use hephaestus_store_object::{
     SubCheckpointPutSummary, fetch_verified_subcheckpoint_slice, put_subcheckpoint,
 };
+use std::sync::atomic::Ordering;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 fn now_unix_ms() -> u64 {
@@ -107,5 +108,19 @@ impl HephaestusEngine {
         let digest = BlobDigest::from_hex(manifest_hex)
             .map_err(|e| StoreError::InvalidInput(e.to_string()))?;
         fetch_verified_subcheckpoint_slice(self.cas(), &digest, offset, len).await
+    }
+
+    /// Updates background bundling pause state for single-streamer UMC isolation.
+    #[must_use]
+    pub fn set_background_bundling_paused(&self, paused: bool) -> bool {
+        self.background_bundling_paused
+            .swap(paused, Ordering::AcqRel);
+        paused
+    }
+
+    /// Returns whether background bundling and periodic `"LTX1"` shipping are paused.
+    #[must_use]
+    pub fn is_background_bundling_paused(&self) -> bool {
+        self.background_bundling_paused.load(Ordering::Acquire)
     }
 }
