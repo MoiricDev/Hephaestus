@@ -12,7 +12,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use hephaestus_core::{
     BlobDigest, DistillFormat, LineageEdgeDraft, LineageFilter, LineageOpKind, LineageVerdict,
-    RepoId,
+    NicheBucket, NicheEntryRecord, RepoId,
 };
 use serde::Deserialize;
 
@@ -53,6 +53,17 @@ pub(crate) struct StreamerLeaseBody {
     pub(crate) active: bool,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct NicheQueryParams {
+    pub(crate) niche: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct DonorQueryParams {
+    pub(crate) niche: String,
+    pub(crate) exclude: Option<String>,
+}
+
 pub(crate) fn lineage_routes() -> Router<HttpBridgeState> {
     Router::new()
         .route("/v1/lineage", post(append_lineage))
@@ -60,6 +71,11 @@ pub(crate) fn lineage_routes() -> Router<HttpBridgeState> {
         .route("/v1/lineage/{repo}/verify", get(verify_lineage))
         .route("/v1/lineage/{repo}/proof/{seq}", get(lineage_proof))
         .route("/v1/lineage/{repo}/distill", get(distill_lineage))
+        .route(
+            "/v1/lineage/{repo}/niches",
+            get(query_niches).post(upsert_niche),
+        )
+        .route("/v1/lineage/{repo}/niches/donor", get(get_niche_donor))
         .route("/v1/subcheckpoints", post(put_subcheckpoint))
         .route(
             "/v1/subcheckpoints/{manifest_hash}/slice",
@@ -225,4 +241,64 @@ async fn post_streamer_lease(
 ) -> Json<serde_json::Value> {
     let paused = state.eng.set_background_bundling_paused(body.active);
     Json(serde_json::json!({ "active": paused, "background_bundling_paused": paused }))
+}
+
+async fn upsert_niche(
+    State(state): State<HttpBridgeState>,
+    Path(repo): Path<String>,
+    Json(entry): Json<NicheEntryRecord>,
+) -> Result<Json<NicheEntryRecord>, (StatusCode, String)> {
+    let repo_id = RepoId::parse(&repo)
+        .map_err(|e| sanitize_bad_request("invalid repository identifier", &e.to_string()))?;
+    state
+        .eng
+        .upsert_niche_entry(&repo_id, entry)
+        .await
+        .map(Json)
+        .map_err(map_err)
+}
+
+async fn query_niches(
+    State(state): State<HttpBridgeState>,
+    Path(repo): Path<String>,
+    Query(q): Query<NicheQueryParams>,
+) -> Result<Json<Vec<NicheEntryRecord>>, (StatusCode, String)> {
+    let repo_id = RepoId::parse(&repo)
+        .map_err(|e| sanitize_bad_request("invalid repository identifier", &e.to_string()))?;
+    let niche = q
+        .niche
+        .as_deref()
+        .map(|raw| {
+            NicheBucket::parse(raw).ok_or_else(|| sanitize_bad_request("invalid niche bucket", raw))
+        })
+        .transpose()?;
+    state
+        .eng
+        .query_niche_entries(&repo_id, niche)
+        .await
+        .map(Json)
+        .map_err(map_err)
+}
+
+async fn get_niche_donor(
+    State(state): State<HttpBridgeState>,
+    Path(repo): Path<String>,
+    Query(q): Query<DonorQueryParams>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    let repo_id = RepoId::parse(&repo)
+        .map_err(|e| sanitize_bad_request("invalid repository identifier", &e.to_string()))?;
+    let niche = NicheBucket::parse(&q.niche)
+        .ok_or_else(|| sanitize_bad_request("invalid niche bucket", &q.niche))?;
+    let exclude = q
+        .exclude
+        .as_deref()
+        .map(BlobDigest::from_hex)
+        .transpose()
+        .map_err(|e| sanitize_bad_request("invalid exclude digest", &e.to_string()))?;
+    let donor = state
+        .eng
+        .select_complementary_donor(&repo_id, niche, exclude)
+        .await
+        .map_err(map_err)?;
+    Ok(Json(serde_json::json!({ "donor": donor })))
 }

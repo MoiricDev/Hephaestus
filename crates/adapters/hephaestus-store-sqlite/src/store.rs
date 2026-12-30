@@ -6,13 +6,17 @@ use crate::decision_logs::{
 };
 use crate::lineage_logs::append_lineage_idempotent_sync;
 use crate::ltx::{latest_ltx_snapshot_meta_sync, ltx_snapshot_count_sync};
+use crate::niche_logs::{
+    query_niche_entries_sync, select_complementary_donor_sync, upsert_niche_entry_sync,
+};
 use crate::observation_logs::{
     append_observation_idempotent_sync, observation_inclusion_proof_sync,
 };
 use crate::schema::{init_schema, io_err, query_page_size, sqlite_err};
 use hephaestus_core::{
-    ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, LineageEdgeDraft, LineageEdgeRecord,
-    MmrProof, ObservationDraft, ObservationRecord, RepoId,
+    BlobDigest, ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, LineageEdgeDraft,
+    LineageEdgeRecord, MmrProof, NicheBucket, NicheEntryRecord, ObservationDraft,
+    ObservationRecord, RepoId,
 };
 use hephaestus_store::{SnapshotMetadata, StoreError};
 use rusqlite::{Connection, OpenFlags};
@@ -241,5 +245,41 @@ impl SqliteStore {
     /// Returns metadata for the latest recorded `"LTX1"` snapshot, if any.
     pub async fn latest_ltx_snapshot_meta(&self) -> Result<Option<SnapshotMetadata>, StoreError> {
         self.run_read_blocking(latest_ltx_snapshot_meta_sync).await
+    }
+
+    /// Upserts a validated clean [`NicheEntryRecord`] into the four-niche donor archive.
+    pub async fn upsert_niche_entry(
+        &self,
+        repo_id: &RepoId,
+        entry: NicheEntryRecord,
+    ) -> Result<NicheEntryRecord, StoreError> {
+        let repo = repo_id.clone();
+        self.run_blocking(move |st| upsert_niche_entry_sync(&mut st.conn, &repo, entry))
+            .await
+    }
+
+    /// Queries niche archive entries for `repo_id`, optionally filtered to one [`NicheBucket`].
+    pub async fn query_niche_entries(
+        &self,
+        repo_id: &RepoId,
+        niche: Option<NicheBucket>,
+    ) -> Result<Vec<NicheEntryRecord>, StoreError> {
+        let repo = repo_id.clone();
+        self.run_read_blocking(move |conn| query_niche_entries_sync(conn, &repo, niche))
+            .await
+    }
+
+    /// Returns the highest-scoring clean complementary donor for `niche`, excluding `exclude`.
+    pub async fn select_complementary_donor(
+        &self,
+        repo_id: &RepoId,
+        niche: NicheBucket,
+        exclude: Option<BlobDigest>,
+    ) -> Result<Option<NicheEntryRecord>, StoreError> {
+        let repo = repo_id.clone();
+        self.run_read_blocking(move |conn| {
+            select_complementary_donor_sync(conn, &repo, niche, exclude)
+        })
+        .await
     }
 }

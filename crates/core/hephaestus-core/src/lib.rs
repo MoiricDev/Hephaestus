@@ -32,6 +32,7 @@ pub mod lineage_envelope;
 pub mod lineage_verify;
 pub mod ltx_format;
 pub mod mmr;
+pub mod niche_archive;
 pub mod oauth;
 pub mod observation_log;
 pub mod quota;
@@ -86,6 +87,9 @@ pub use mmr::{
     Mmr, MmrAppendOutput, MmrError, MmrProof, MmrProofPlan, MmrSibling, bag_mmr_peaks,
     compute_append_nodes, hash_mmr_leaf, hash_mmr_node, leaf_count_to_mmr_size, leaf_index_to_pos,
     peak_positions, proof_node_positions, verify_inclusion_proof,
+};
+pub use niche_archive::{
+    NicheBucket, NicheEntryRecord, select_complementary_donor, validate_niche_entry,
 };
 pub use oauth::{
     DRIVE_FILE_SCOPE, DriveOAuthError, DriveOAuthFsm, GOOGLE_AUTH_ENDPOINT, GOOGLE_TOKEN_ENDPOINT,

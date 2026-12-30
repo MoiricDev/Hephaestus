@@ -9,6 +9,7 @@ mod lineage_rows;
 mod log_rows;
 mod ltx;
 mod mmr_store;
+mod niche_logs;
 mod observation_logs;
 mod schema;
 mod store;
