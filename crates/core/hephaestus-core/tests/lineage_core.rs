@@ -195,3 +195,111 @@ fn distiller_formats_tldr_faq_and_writeup_deterministically() {
         Some(DistillFormat::Writeup)
     );
 }
+
+#[test]
+fn hardware_envelope_quarantine_blocks_tainted_promotion_and_apoptosis() {
+    use hephaestus_core::{EnvelopeTaintStatus, HardwareEnvelopeStamp, extract_hardware_envelope};
+
+    let clean_json = r#"{"delta_val_nll":-0.04,"hardware_envelope":{"ac_online":true,"battery_coast_commanded":false,"battery_discharge_mw":0,"gpu_throttle_duty_ppm":0,"ddr4_streamer_count":1,"cpu_temp_mc":53750,"gpu_temp_mc":49100,"cpu_rapl_uj":250000,"gpu_trapezoid_uj":310000}}"#;
+    let clean = extract_hardware_envelope(clean_json)
+        .expect("parse clean")
+        .expect("present");
+    assert_eq!(clean.evaluate_taint(), EnvelopeTaintStatus::Clean);
+
+    let mut edges = Vec::new();
+    append_lineage_in_memory(
+        &mut edges,
+        LineageEdgeDraft {
+            edge_id: "EDGE-CLEAN".into(),
+            parent_digests: vec![],
+            child_digest: BlobDigest::of(b"clean"),
+            change_id: ch(0),
+            commit_id: cm('a'),
+            op_id: op('1'),
+            op_kind: LineageOpKind::PromoteShared,
+            hypothesis_id: "H-ENV".into(),
+            paired_deltas_json: clean_json.into(),
+            verdict: LineageVerdict::Promoted,
+            o11y_custody_uri: "fabrico11y://canonical/845".into(),
+            residual: "clean envelope".into(),
+            recorded_at_ms: 500,
+        },
+    )
+    .expect("clean promotion allowed");
+
+    let tainted_cases = [
+        (
+            "throttle",
+            r#"{"hardware_envelope":{"ac_online":true,"battery_discharge_mw":0,"gpu_throttle_duty_ppm":1200,"ddr4_streamer_count":1,"cpu_temp_mc":91000,"gpu_temp_mc":86000,"cpu_rapl_uj":250000,"gpu_trapezoid_uj":310000}}"#,
+        ),
+        (
+            "umc_multi_streamer",
+            r#"{"hardware_envelope":{"ac_online":true,"battery_discharge_mw":0,"gpu_throttle_duty_ppm":0,"ddr4_streamer_count":2,"cpu_temp_mc":55000,"gpu_temp_mc":50000,"cpu_rapl_uj":250000,"gpu_trapezoid_uj":310000}}"#,
+        ),
+        (
+            "hybrid_drain",
+            r#"{"hardware_envelope":{"ac_online":true,"battery_discharge_mw":4500,"gpu_throttle_duty_ppm":0,"ddr4_streamer_count":1,"cpu_temp_mc":55000,"gpu_temp_mc":50000,"cpu_rapl_uj":250000,"gpu_trapezoid_uj":310000}}"#,
+        ),
+    ];
+
+    for (label, json) in tainted_cases {
+        let stamp = extract_hardware_envelope(json)
+            .expect("parse tainted")
+            .expect("present");
+        assert!(stamp.is_tainted(), "{label} should be tainted");
+        let err = append_lineage_in_memory(
+            &mut edges,
+            LineageEdgeDraft {
+                edge_id: format!("EDGE-BAD-{label}"),
+                parent_digests: vec![],
+                child_digest: BlobDigest::of(label.as_bytes()),
+                change_id: ch(1),
+                commit_id: cm('b'),
+                op_id: op('2'),
+                op_kind: LineageOpKind::Apoptosis,
+                hypothesis_id: "H-ENV".into(),
+                paired_deltas_json: json.into(),
+                verdict: LineageVerdict::Pruned,
+                o11y_custody_uri: "fabrico11y://canonical/846".into(),
+                residual: "tainted".into(),
+                recorded_at_ms: 501,
+            },
+        )
+        .expect_err("tainted apoptosis must fail closed");
+        assert!(err.to_string().contains("ConfinedEnvelopeTainted"));
+    }
+
+    // Diagnostic clamp/falsified records remain allowed so tainted anomalies stay observable.
+    append_lineage_in_memory(
+        &mut edges,
+        LineageEdgeDraft {
+            edge_id: "EDGE-TAINTED-OBS".into(),
+            parent_digests: vec![],
+            child_digest: BlobDigest::of(b"tainted_obs"),
+            change_id: ch(2),
+            commit_id: cm('c'),
+            op_id: op('3'),
+            op_kind: LineageOpKind::ClampLesion,
+            hypothesis_id: "H-ENV".into(),
+            paired_deltas_json: tainted_cases[0].1.into(),
+            verdict: LineageVerdict::Falsified,
+            o11y_custody_uri: "fabrico11y://canonical/847".into(),
+            residual: "observed thermal throttle during probe".into(),
+            recorded_at_ms: 502,
+        },
+    )
+    .expect("diagnostic tainted observation allowed");
+
+    let commanded_coast = HardwareEnvelopeStamp {
+        ac_online: false,
+        battery_coast_commanded: true,
+        battery_discharge_mw: 9_500,
+        gpu_throttle_duty_ppm: 0,
+        ddr4_streamer_count: 1,
+        cpu_temp_mc: 49_000,
+        gpu_temp_mc: 42_000,
+        cpu_rapl_uj: 120_000,
+        gpu_trapezoid_uj: 80_000,
+    };
+    assert_eq!(commanded_coast.evaluate_taint(), EnvelopeTaintStatus::Clean);
+}

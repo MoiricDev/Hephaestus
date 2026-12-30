@@ -161,6 +161,37 @@ async fn ipv6_http_and_quic_lineage_distill_and_subcheckpoint_round_trip() {
         .expect("bytes");
     assert_eq!(slice.as_ref(), &payload[4096..12288]);
 
+    // Single-streamer lease pauses background bundling and shipping.
+    let lease_on: serde_json::Value = client
+        .post(format!("{base}/v1/streamer-lease"))
+        .json(&serde_json::json!({ "active": true }))
+        .send()
+        .await
+        .expect("lease on")
+        .json()
+        .await
+        .expect("lease json");
+    assert_eq!(lease_on["background_bundling_paused"], true);
+    let lease_get: serde_json::Value = client
+        .get(format!("{base}/v1/streamer-lease"))
+        .send()
+        .await
+        .expect("lease get")
+        .json()
+        .await
+        .expect("lease get json");
+    assert_eq!(lease_get["active"], true);
+    let lease_off: serde_json::Value = client
+        .post(format!("{base}/v1/streamer-lease"))
+        .json(&serde_json::json!({ "active": false }))
+        .send()
+        .await
+        .expect("lease off")
+        .json()
+        .await
+        .expect("lease off json");
+    assert_eq!(lease_off["background_bundling_paused"], false);
+
     // QUIC handler parity
     let q_resp = engine
         .handle_quic(QuicRequest::DistillLineage {

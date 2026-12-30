@@ -13,7 +13,7 @@ use hephaestus_store_object::PackedCasEngine;
 use hephaestus_store_sqlite::SqliteStore;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn now_unix_ms() -> u64 {
@@ -47,6 +47,7 @@ pub struct HephaestusEngine {
     git_bridge: GitSmartHttpBridge,
     jj_repo_root: Option<PathBuf>,
     pub(crate) last_restored_txid: AtomicU64,
+    pub(crate) background_bundling_paused: AtomicBool,
 }
 
 impl HephaestusEngine {
@@ -68,6 +69,7 @@ impl HephaestusEngine {
             git_bridge,
             jj_repo_root,
             last_restored_txid: AtomicU64::new(0),
+            background_bundling_paused: AtomicBool::new(false),
         }
     }
 
@@ -336,6 +338,9 @@ pub fn spawn_ltx_shipper(
         ticker.tick().await;
         loop {
             ticker.tick().await;
+            if engine.is_background_bundling_paused() {
+                continue;
+            }
             let _ = engine.ship_ltx_snapshot().await;
         }
     })

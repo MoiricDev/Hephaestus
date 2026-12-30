@@ -28,6 +28,7 @@ pub mod ids;
 pub mod jcs;
 pub mod lineage;
 pub mod lineage_distill;
+pub mod lineage_envelope;
 pub mod lineage_verify;
 pub mod ltx_format;
 pub mod mmr;
@@ -71,6 +72,10 @@ pub use lineage::{
     append_lineage_in_memory, compute_lineage_hash, lineage_chain_mmr, validate_lineage_draft,
 };
 pub use lineage_distill::{DistillFormat, distill_lineage_markdown};
+pub use lineage_envelope::{
+    EnvelopeTaintStatus, HardwareEnvelopeStamp, enforce_clean_promotion_envelope,
+    extract_hardware_envelope,
+};
 pub use lineage_verify::{LineageChainVerifier, verify_lineage_chain};
 pub use ltx_format::{
     LTX_CHECKSUM_FLAG, LTX_HEADER_SIZE, LTX_MAGIC, LTX_TRAILER_SIZE, LtxDocument, LtxError,
