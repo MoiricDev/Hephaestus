@@ -5,8 +5,8 @@ use hephaestus_core::{DecisionDraft, ObservationDraft, ObservationKind};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-/// Maximum HTTP request body size accepted by REST and Git smart-HTTP handlers (`64 MiB`).
-pub const MAX_HTTP_BODY_BYTES: usize = 64 * 1024 * 1024;
+/// Maximum HTTP request body size accepted by REST and Git smart-HTTP handlers (`256 MiB`).
+pub const MAX_HTTP_BODY_BYTES: usize = 256 * 1024 * 1024;
 /// Default maximum concurrent HTTP requests processed simultaneously.
 pub const DEFAULT_HTTP_MAX_CONCURRENCY: usize = 64;
 /// Default maximum concurrent `git` child processes spawned by the HTTP bridge.
