@@ -4,7 +4,7 @@ Thank you for contributing to Hephaestus.
 
 ## Prerequisites
 
-- Rust `1.100.0` (managed automatically via `rust-toolchain.toml`)
+- Rust `1.101.0` (managed automatically via `rust-toolchain.toml`)
 - Jujutsu (`jj`) and Git (`jj git init --colocate` compatible)
 
 ## Repository Workflow
