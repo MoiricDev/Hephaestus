@@ -3,7 +3,7 @@
 **Hephaestus** is an authoritative Jujutsu (`jj-lib 0.47`) storage backend powered by native FastCDC + BLAKE3 CAS, bounded range-read `GRNB0002` Zstd bundling, Bao verified streaming, BLAKE3 MMR + JCS hash-chained Decision & Orthogonal Observation Logs, real Litestream `"LTX1"` SQLite WAL snapshots, and a pure-IPv6 Ed25519 mTLS SPKI-pinned QUIC + streaming Git smart-HTTP server.
 
 - **License:** Apache-2.0 ([LICENSE](LICENSE))
-- **Toolchain:** Rust `1.100.0` (Edition 2024, `resolver = "3"`)
+- **Toolchain:** Rust `1.101.0` (Edition 2024, `resolver = "3"`)
 - **Safety:** `#![forbid(unsafe_code)]`, `#![no_std]` Sans-I/O core, zero Python anywhere
 
 ## Quickstart 1: Zero-Cloud Local Server

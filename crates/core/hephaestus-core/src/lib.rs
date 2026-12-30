@@ -26,6 +26,9 @@ mod crc64;
 pub mod decision_log;
 pub mod ids;
 pub mod jcs;
+pub mod lineage;
+pub mod lineage_distill;
+pub mod lineage_verify;
 pub mod ltx_format;
 pub mod mmr;
 pub mod oauth;
@@ -63,6 +66,12 @@ pub use decision_log::{
 };
 pub use ids::{ChangeId, CommitId, IdError, OpId, RepoId};
 pub use jcs::{JcsError, canonicalize_json};
+pub use lineage::{
+    LineageEdgeDraft, LineageEdgeRecord, LineageFilter, LineageOpKind, LineageVerdict,
+    append_lineage_in_memory, compute_lineage_hash, lineage_chain_mmr, validate_lineage_draft,
+};
+pub use lineage_distill::{DistillFormat, distill_lineage_markdown};
+pub use lineage_verify::{LineageChainVerifier, verify_lineage_chain};
 pub use ltx_format::{
     LTX_CHECKSUM_FLAG, LTX_HEADER_SIZE, LTX_MAGIC, LTX_TRAILER_SIZE, LtxDocument, LtxError,
     LtxHeader, LtxPageFrame, LtxTrailer, compute_db_checksum, crc64_iso, crc64_iso_update,

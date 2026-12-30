@@ -136,6 +136,8 @@ pub enum StreamKind {
     Decision,
     /// Orthogonal Observation Log entry.
     Observation,
+    /// Phylogenetic Lineage DAG edge entry.
+    Lineage,
 }
 
 impl StreamKind {
@@ -148,6 +150,7 @@ impl StreamKind {
             Self::JjOp => "jj_op",
             Self::Decision => "decision",
             Self::Observation => "observation",
+            Self::Lineage => "lineage",
         }
     }
 }
