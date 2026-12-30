@@ -134,6 +134,20 @@ pub(crate) fn init_schema(conn: &Connection) -> Result<(), StoreError> {
              ON lineage_edges (repo_id, hypothesis_id, seq);
          CREATE INDEX IF NOT EXISTS idx_lineage_child
              ON lineage_edges (repo_id, child_digest, seq);
+         CREATE TABLE IF NOT EXISTS niche_entries (
+             repo_id TEXT NOT NULL,
+             artifact_digest BLOB NOT NULL,
+             niche TEXT NOT NULL,
+             master_seed_digest BLOB NOT NULL,
+             score_micro INTEGER NOT NULL,
+             eval_split_digest BLOB NOT NULL,
+             o11y_custody_uri TEXT NOT NULL,
+             hardware_envelope_json TEXT NOT NULL,
+             recorded_at_ms INTEGER NOT NULL,
+             PRIMARY KEY (repo_id, artifact_digest, niche)
+         );
+         CREATE INDEX IF NOT EXISTS idx_niche_rank
+             ON niche_entries (repo_id, niche, score_micro DESC);
          CREATE TABLE IF NOT EXISTS mmr_nodes (
              repo_id TEXT NOT NULL,
              stream_kind TEXT NOT NULL,

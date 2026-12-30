@@ -242,7 +242,21 @@ pub fn extract_hardware_envelope(
 pub fn enforce_clean_promotion_envelope(
     draft: &LineageEdgeDraft,
 ) -> Result<Option<EnvelopeTaintStatus>, ChainError> {
+    let requires_explicit_clean = matches!(
+        draft.op_kind,
+        LineageOpKind::Splice | LineageOpKind::ProgramRegisters
+    ) && matches!(
+        draft.verdict,
+        LineageVerdict::Promoted | LineageVerdict::Specialized | LineageVerdict::Pruned
+    );
     let Some(stamp) = extract_hardware_envelope(&draft.paired_deltas_json)? else {
+        if requires_explicit_clean {
+            return Err(ChainError::InvalidMetadataJson {
+                detail: String::from(
+                    "splice and program_registers decision edges require an explicit clean hardware_envelope",
+                ),
+            });
+        }
         return Ok(None);
     };
     let status = stamp.evaluate_taint();

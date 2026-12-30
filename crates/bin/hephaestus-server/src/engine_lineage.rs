@@ -3,7 +3,8 @@
 use crate::engine::HephaestusEngine;
 use hephaestus_core::{
     BlobDigest, DistillFormat, IdempotencyKey, LineageEdgeDraft, LineageEdgeRecord, LineageFilter,
-    MmrProof, ObservationFilter, RepoId, StreamKind, distill_lineage_markdown,
+    MmrProof, NicheBucket, NicheEntryRecord, ObservationFilter, RepoId, StreamKind,
+    distill_lineage_markdown,
 };
 use hephaestus_store::{LogStore, StoreError};
 use hephaestus_store_object::{
@@ -122,5 +123,35 @@ impl HephaestusEngine {
     #[must_use]
     pub fn is_background_bundling_paused(&self) -> bool {
         self.background_bundling_paused.load(Ordering::Acquire)
+    }
+
+    /// Upserts a validated clean [`NicheEntryRecord`] into the four-niche donor archive.
+    pub async fn upsert_niche_entry(
+        &self,
+        repo_id: &RepoId,
+        entry: NicheEntryRecord,
+    ) -> Result<NicheEntryRecord, StoreError> {
+        self.sqlite().upsert_niche_entry(repo_id, entry).await
+    }
+
+    /// Queries niche archive entries for `repo_id`, optionally filtered to one [`NicheBucket`].
+    pub async fn query_niche_entries(
+        &self,
+        repo_id: &RepoId,
+        niche: Option<NicheBucket>,
+    ) -> Result<Vec<NicheEntryRecord>, StoreError> {
+        self.sqlite().query_niche_entries(repo_id, niche).await
+    }
+
+    /// Selects the highest-scoring clean complementary donor for `niche`.
+    pub async fn select_complementary_donor(
+        &self,
+        repo_id: &RepoId,
+        niche: NicheBucket,
+        exclude: Option<BlobDigest>,
+    ) -> Result<Option<NicheEntryRecord>, StoreError> {
+        self.sqlite()
+            .select_complementary_donor(repo_id, niche, exclude)
+            .await
     }
 }

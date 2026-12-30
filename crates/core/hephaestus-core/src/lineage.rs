@@ -31,6 +31,10 @@ pub enum LineageOpKind {
     Transplant,
     /// Standard training or optimization progression step.
     TrainStep,
+    /// Multi-parent splice recombining primary host and complementary donor lineages.
+    Splice,
+    /// Bounded control-register programming (`<= 1,024` scalars, `< 16 KiB`).
+    ProgramRegisters,
 }
 
 impl LineageOpKind {
@@ -47,6 +51,8 @@ impl LineageOpKind {
             Self::Apoptosis => "apoptosis",
             Self::Transplant => "transplant",
             Self::TrainStep => "train_step",
+            Self::Splice => "splice",
+            Self::ProgramRegisters => "program_registers",
         }
     }
 
@@ -63,6 +69,8 @@ impl LineageOpKind {
             "apoptosis" => Some(Self::Apoptosis),
             "transplant" => Some(Self::Transplant),
             "train_step" => Some(Self::TrainStep),
+            "splice" => Some(Self::Splice),
+            "program_registers" => Some(Self::ProgramRegisters),
             _ => None,
         }
     }
@@ -212,6 +220,15 @@ pub fn validate_lineage_draft(draft: &LineageEdgeDraft) -> Result<(), ChainError
     canonicalize_json(&draft.paired_deltas_json).map_err(|e| ChainError::InvalidMetadataJson {
         detail: e.to_string(),
     })?;
+    if matches!(draft.op_kind, LineageOpKind::Splice) {
+        let p = &draft.parent_digests;
+        let dup = p.iter().enumerate().any(|(i, x)| p[i + 1..].contains(x));
+        if p.len() < 2 || dup {
+            return Err(ChainError::InvalidMetadataJson {
+                detail: String::from("splice requires at least two distinct parent_digests"),
+            });
+        }
+    }
     crate::lineage_envelope::enforce_clean_promotion_envelope(draft)?;
     Ok(())
 }

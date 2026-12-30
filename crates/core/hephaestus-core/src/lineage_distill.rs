@@ -156,7 +156,7 @@ fn render_tldr(
     edges: &[LineageEdgeRecord],
 ) -> String {
     let mut out = String::new();
-    let _ = writeln!(out, "# {} Lineage Summary\n", repo_id.as_str());
+    let _ = writeln!(out, "# {} Lineage Overview\n", repo_id.as_str());
     let _ = writeln!(
         out,
         "This report summarizes {} lineage edges, {} decisions, and {} observations. {}\n",
