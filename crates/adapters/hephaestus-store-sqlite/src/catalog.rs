@@ -313,6 +313,7 @@ pub(crate) fn stats_sync(conn: &Connection) -> Result<CatalogStats, StoreError> 
         idempotency_count: count("idempotency_ledger")?,
         decision_count: count("decisions")?,
         observation_count: count("observations")?,
+        lineage_count: count("lineage_edges")?,
     })
 }
 

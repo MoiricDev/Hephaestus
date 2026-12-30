@@ -1,5 +1,8 @@
 //! Apache Arrow `object_store` adapter supporting LocalFS (zero-cloud default), S3/R2, GCS, and InMemory.
 
+use crate::io_dontcache::{
+    DONTCACHE_THRESHOLD_BYTES, read_file_dontcache, read_range_dontcache, write_file_dontcache,
+};
 use bytes::Bytes;
 use core::ops::Range;
 use hephaestus_store::{BoxFuture, ObjectBackend, ObjectMeta, ObjectRef, StoreError};
@@ -112,6 +115,7 @@ fn map_os_err(err: OsError) -> StoreError {
 pub struct ObjectStoreBackend {
     kind: &'static str,
     prefix: String,
+    local_root: Option<PathBuf>,
     inner: Arc<dyn ObjectStore>,
 }
 
@@ -127,12 +131,14 @@ impl ObjectStoreBackend {
                 Ok(Self {
                     kind: "localfs",
                     prefix: prefix.trim_matches('/').to_owned(),
+                    local_root: Some(root.clone()),
                     inner: Arc::new(fs),
                 })
             }
             ObjectStoreConfig::Memory { prefix } => Ok(Self {
                 kind: "memory",
                 prefix: prefix.trim_matches('/').to_owned(),
+                local_root: None,
                 inner: Arc::new(InMemory::new()),
             }),
             ObjectStoreConfig::S3 {
@@ -155,6 +161,7 @@ impl ObjectStoreBackend {
                 Ok(Self {
                     kind: "s3",
                     prefix: prefix.trim_matches('/').to_owned(),
+                    local_root: None,
                     inner: Arc::new(store),
                 })
             }
@@ -166,6 +173,7 @@ impl ObjectStoreBackend {
                 Ok(Self {
                     kind: "gcs",
                     prefix: prefix.trim_matches('/').to_owned(),
+                    local_root: None,
                     inner: Arc::new(store),
                 })
             }
@@ -182,8 +190,13 @@ impl ObjectStoreBackend {
         Self {
             kind,
             prefix: prefix.into().trim_matches('/').to_owned(),
+            local_root: None,
             inner,
         }
+    }
+
+    fn local_path(&self, path: &ObjectPath) -> Option<PathBuf> {
+        self.local_root.as_ref().map(|r| r.join(path.as_ref()))
     }
 
     fn resolve_path(&self, key: &str) -> Result<ObjectPath, StoreError> {
@@ -211,6 +224,20 @@ impl ObjectBackend for ObjectStoreBackend {
         Box::pin(async move {
             let size_bytes = bytes.len() as u64;
             let path = self.resolve_path(bundle_key)?;
+            if bytes.len() > DONTCACHE_THRESHOLD_BYTES
+                && let Some(fs_path) = self.local_path(&path)
+            {
+                let res =
+                    tokio::task::spawn_blocking(move || write_file_dontcache(&fs_path, &bytes))
+                        .await
+                        .map_err(|e| StoreError::Backend(format!("dontcache join: {e}")))?;
+                res.map_err(|e| StoreError::Backend(format!("dontcache write: {e}")))?;
+                return Ok(ObjectRef {
+                    object_id: path.to_string(),
+                    size_bytes,
+                    etag: None,
+                });
+            }
             let res = self
                 .inner
                 .put(&path, PutPayload::from_bytes(Bytes::from(bytes)))
@@ -227,6 +254,16 @@ impl ObjectBackend for ObjectStoreBackend {
     fn get_bundle<'a>(&'a self, object_id: &'a str) -> BoxFuture<'a, Result<Vec<u8>, StoreError>> {
         Box::pin(async move {
             let path = self.resolve_path(object_id)?;
+            if let Some(fs_path) = self.local_path(&path)
+                && let Ok(meta) = std::fs::metadata(&fs_path)
+                && meta.len() as usize > DONTCACHE_THRESHOLD_BYTES
+            {
+                let (bytes, _) = tokio::task::spawn_blocking(move || read_file_dontcache(&fs_path))
+                    .await
+                    .map_err(|e| StoreError::Backend(format!("dontcache join: {e}")))?
+                    .map_err(|e| StoreError::Backend(format!("dontcache read: {e}")))?;
+                return Ok(bytes);
+            }
             let got = self.inner.get(&path).await.map_err(map_os_err)?;
             let bytes = got.bytes().await.map_err(map_os_err)?;
             Ok(bytes.to_vec())
@@ -243,6 +280,21 @@ impl ObjectBackend for ObjectStoreBackend {
                 return Ok(Bytes::new());
             }
             let path = self.resolve_path(object_id)?;
+            let req_len = (range.end - range.start) as usize;
+            if req_len > DONTCACHE_THRESHOLD_BYTES
+                && let Some(fs_path) = self.local_path(&path)
+                && fs_path.exists()
+            {
+                let start = range.start;
+                let (bytes, _) = tokio::task::spawn_blocking(move || {
+                    let f = std::fs::File::open(&fs_path)?;
+                    read_range_dontcache(&f, start, req_len)
+                })
+                .await
+                .map_err(|e| StoreError::Backend(format!("dontcache join: {e}")))?
+                .map_err(|e| StoreError::Backend(format!("dontcache range: {e}")))?;
+                return Ok(Bytes::from(bytes));
+            }
             self.inner.get_range(&path, range).await.map_err(map_os_err)
         })
     }

@@ -4,14 +4,15 @@
 use crate::decision_logs::{
     append_decision_idempotent_sync, decision_inclusion_proof_sync, query_decisions_sync,
 };
+use crate::lineage_logs::append_lineage_idempotent_sync;
 use crate::ltx::{latest_ltx_snapshot_meta_sync, ltx_snapshot_count_sync};
 use crate::observation_logs::{
     append_observation_idempotent_sync, observation_inclusion_proof_sync,
 };
 use crate::schema::{init_schema, io_err, query_page_size, sqlite_err};
 use hephaestus_core::{
-    ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, MmrProof, ObservationDraft,
-    ObservationRecord, RepoId,
+    ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, LineageEdgeDraft, LineageEdgeRecord,
+    MmrProof, ObservationDraft, ObservationRecord, RepoId,
 };
 use hephaestus_store::{SnapshotMetadata, StoreError};
 use rusqlite::{Connection, OpenFlags};
@@ -190,6 +191,22 @@ impl SqliteStore {
         let (repo, k) = (repo_id.clone(), key.clone());
         self.run_blocking(move |st| {
             append_observation_idempotent_sync(&mut st.conn, &repo, draft, &k, now_ms)
+        })
+        .await
+    }
+
+    /// Atomically checks idempotency, appends a hash-chained + MMR-committed lineage edge,
+    /// and persists its receipt in one `BEGIN IMMEDIATE` transaction.
+    pub async fn append_lineage_idempotent(
+        &self,
+        repo_id: &RepoId,
+        draft: LineageEdgeDraft,
+        key: &IdempotencyKey,
+        now_ms: u64,
+    ) -> Result<(LineageEdgeRecord, bool), StoreError> {
+        let (repo, k) = (repo_id.clone(), key.clone());
+        self.run_blocking(move |st| {
+            append_lineage_idempotent_sync(&mut st.conn, &repo, draft, &k, now_ms)
         })
         .await
     }

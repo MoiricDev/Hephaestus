@@ -7,8 +7,9 @@ use crate::types::{
 use bytes::Bytes;
 use core::ops::Range;
 use hephaestus_core::{
-    BlobDigest, ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, ObservationDraft,
-    ObservationFilter, ObservationRecord, RepoId, SealedBundle,
+    BlobDigest, ChangeId, DecisionDraft, DecisionRecord, IdempotencyKey, LineageEdgeDraft,
+    LineageEdgeRecord, LineageFilter, MmrProof, ObservationDraft, ObservationFilter,
+    ObservationRecord, RepoId, SealedBundle,
 };
 
 /// Object storage port for immutable `GRNB0002` bundles and snapshots.
@@ -146,6 +147,30 @@ pub trait LogStore: Send + Sync {
         &'a self,
         repo_id: &'a RepoId,
     ) -> BoxFuture<'a, Result<u64, StoreError>>;
+
+    /// Appends a hash-chained phylogenetic lineage edge for `repo_id`.
+    fn append_lineage<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        draft: LineageEdgeDraft,
+    ) -> BoxFuture<'a, Result<LineageEdgeRecord, StoreError>>;
+
+    /// Queries phylogenetic lineage edges matching `filter` within `repo_id`.
+    fn query_lineage<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        filter: &'a LineageFilter,
+    ) -> BoxFuture<'a, Result<Vec<LineageEdgeRecord>, StoreError>>;
+
+    /// Verifies the full cryptographic phylogenetic lineage chain for `repo_id`.
+    fn verify_lineage<'a>(&'a self, repo_id: &'a RepoId) -> BoxFuture<'a, Result<u64, StoreError>>;
+
+    /// Queries an `O(log N)` MMR inclusion proof for lineage edge `seq`.
+    fn lineage_inclusion_proof<'a>(
+        &'a self,
+        repo_id: &'a RepoId,
+        seq: u64,
+    ) -> BoxFuture<'a, Result<MmrProof, StoreError>>;
 }
 
 /// Outbound push notification port for CI runners and control planes.
