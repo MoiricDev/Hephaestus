@@ -159,6 +159,7 @@ async fn ipv6_http_and_quic_lineage_distill_and_subcheckpoint_round_trip() {
         .bytes()
         .await
         .expect("bytes");
+    assert_eq!(hephaestus_server::MAX_HTTP_BODY_BYTES, 256 * 1024 * 1024);
     assert_eq!(slice.as_ref(), &payload[4096..12288]);
 
     // Single-streamer lease pauses background bundling and shipping.
