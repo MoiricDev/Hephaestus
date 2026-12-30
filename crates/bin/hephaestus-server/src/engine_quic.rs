@@ -112,6 +112,31 @@ impl HephaestusEngine {
                 let ops = self.list_jj_ops(limit).await?;
                 Ok(QuicResponse::JjOps { ops })
             }
+            QuicRequest::AppendLineage { repo_id, draft } => {
+                let (record, deduplicated) =
+                    self.append_lineage_idempotent(&repo_id, draft).await?;
+                Ok(QuicResponse::LineageAppended {
+                    record,
+                    deduplicated,
+                })
+            }
+            QuicRequest::QueryLineage { repo_id, filter } => {
+                let records = self.query_lineage(&repo_id, &filter).await?;
+                Ok(QuicResponse::LineageEdges { records })
+            }
+            QuicRequest::VerifyLineage { repo_id } => {
+                let verified_count = self.verify_lineage(&repo_id).await?;
+                Ok(QuicResponse::Verified { verified_count })
+            }
+            QuicRequest::DistillLineage { repo_id, format } => {
+                let (markdown, elapsed_us, mmr_root) =
+                    self.distill_lineage(&repo_id, format).await?;
+                Ok(QuicResponse::Distilled {
+                    markdown,
+                    elapsed_us,
+                    mmr_root,
+                })
+            }
         }
     }
 }
