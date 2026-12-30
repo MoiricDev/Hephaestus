@@ -109,6 +109,7 @@ pub fn build_http_router_with_config(
         .route("/v1/observations", post(append_observation))
         .route("/v1/observations/{repo}", get(query_observations))
         .route("/v1/observations/{repo}/verify", get(verify_observations))
+        .merge(crate::http_lineage::lineage_routes())
         .route("/v1/jj/ops", get(list_jj_ops))
         .route("/git/{repo}/info/refs", get(git_info_refs))
         .route("/git/{repo}/git-upload-pack", post(git_upload_pack))
@@ -149,6 +150,7 @@ async fn get_stats(
         idempotency_count: s.idempotency_count,
         decision_count: s.decision_count,
         observation_count: s.observation_count,
+        lineage_count: s.lineage_count,
         pending_bytes,
     }))
 }

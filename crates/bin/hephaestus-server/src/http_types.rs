@@ -87,6 +87,9 @@ pub struct StatsResp {
     pub decision_count: u64,
     /// Append-only observation log entry count.
     pub observation_count: u64,
+    /// Append-only phylogenetic lineage edge count.
+    #[serde(default)]
+    pub lineage_count: u64,
     /// Pending uncompressed bytes awaiting flush.
     pub pending_bytes: usize,
 }

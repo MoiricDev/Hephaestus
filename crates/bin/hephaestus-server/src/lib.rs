@@ -3,6 +3,7 @@
 //! streaming multi-repo Git smart-HTTP bridge, and background `"LTX1"` snapshot shipping.
 
 pub mod engine;
+mod engine_lineage;
 mod engine_ltx;
 mod engine_quic;
 mod error_map;
@@ -10,6 +11,7 @@ pub mod http;
 pub mod http_auth;
 mod http_git;
 mod http_git_io;
+mod http_lineage;
 pub mod http_types;
 pub mod quic_client;
 pub mod quic_io;

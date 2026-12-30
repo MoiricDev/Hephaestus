@@ -2,8 +2,8 @@
 //! `jj` ops, Decision Log, and Observation Logs.
 
 use hephaestus_core::{
-    ChangeId, DecisionDraft, DecisionRecord, ObservationDraft, ObservationFilter,
-    ObservationRecord, RepoId,
+    ChangeId, DecisionDraft, DecisionRecord, DistillFormat, LineageEdgeDraft, LineageEdgeRecord,
+    LineageFilter, ObservationDraft, ObservationFilter, ObservationRecord, RepoId,
 };
 use hephaestus_jj::JjOpSummary;
 use hephaestus_store::{CatalogStats, CommitRef};
@@ -49,6 +49,14 @@ pub enum QuicStreamOp {
     VerifyObservations,
     /// List Jujutsu OpLog summaries from the configured repository.
     JjListOps,
+    /// Idempotent append to the phylogenetic lineage DAG.
+    AppendLineage,
+    /// Query phylogenetic lineage DAG entries with typed filter.
+    QueryLineage,
+    /// Verify cryptographic integrity of the phylogenetic lineage DAG.
+    VerifyLineage,
+    /// Deterministically compile lineage, decision, and observation streams into Markdown.
+    DistillLineage,
 }
 
 /// Multiplexed request envelope sent over a `quinn` bidirectional stream.
@@ -132,6 +140,32 @@ pub enum QuicRequest {
     JjListOps {
         /// Maximum entries to return.
         limit: usize,
+    },
+    /// Append a hash-chained phylogenetic lineage edge idempotently.
+    AppendLineage {
+        /// Repository identifier.
+        repo_id: RepoId,
+        /// Unchained lineage edge draft.
+        draft: LineageEdgeDraft,
+    },
+    /// Query phylogenetic lineage edges for `repo_id`.
+    QueryLineage {
+        /// Repository identifier.
+        repo_id: RepoId,
+        /// Typed lineage filter criteria.
+        filter: LineageFilter,
+    },
+    /// Verify the full hash chain and MMR roots of `repo_id`'s lineage DAG.
+    VerifyLineage {
+        /// Repository identifier.
+        repo_id: RepoId,
+    },
+    /// Compile lineage, decision, and observation streams deterministically into Markdown.
+    DistillLineage {
+        /// Repository identifier.
+        repo_id: RepoId,
+        /// Report format (`tldr`, `faq`, or `writeup`).
+        format: DistillFormat,
     },
 }
 
@@ -217,6 +251,27 @@ pub enum QuicResponse {
     JjOps {
         /// Recent operations.
         ops: Vec<JjOpSummary>,
+    },
+    /// Appended phylogenetic lineage edge.
+    LineageAppended {
+        /// Hash-chained lineage edge record.
+        record: LineageEdgeRecord,
+        /// `true` when replayed idempotently.
+        deduplicated: bool,
+    },
+    /// Queried phylogenetic lineage edges.
+    LineageEdges {
+        /// Matching lineage records.
+        records: Vec<LineageEdgeRecord>,
+    },
+    /// Deterministically compiled Markdown distillation report.
+    Distilled {
+        /// Rendered Markdown report body.
+        markdown: String,
+        /// Server distillation elapsed time in microseconds.
+        elapsed_us: u64,
+        /// Active lineage MMR root hex digest.
+        mmr_root: String,
     },
     /// Application-level error response.
     Error {
