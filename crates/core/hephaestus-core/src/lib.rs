@@ -29,6 +29,7 @@ pub mod jcs;
 pub mod lineage;
 pub mod lineage_distill;
 pub mod lineage_envelope;
+pub mod lineage_five_plane;
 pub mod lineage_verify;
 pub mod ltx_format;
 pub mod mmr;
@@ -76,6 +77,9 @@ pub use lineage_distill::{DistillFormat, distill_lineage_markdown};
 pub use lineage_envelope::{
     EnvelopeTaintStatus, HardwareEnvelopeStamp, enforce_clean_promotion_envelope,
     extract_hardware_envelope,
+};
+pub use lineage_five_plane::{
+    FivePlaneLineageStamp, append_five_plane_markdown_table, extract_five_plane_stamp,
 };
 pub use lineage_verify::{LineageChainVerifier, verify_lineage_chain};
 pub use ltx_format::{
