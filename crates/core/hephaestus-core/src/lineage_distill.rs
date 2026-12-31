@@ -5,6 +5,7 @@ use crate::decision_log::{DecisionRecord, DecisionStatus};
 use crate::ids::RepoId;
 use crate::lineage::{LineageEdgeRecord, LineageOpKind, LineageVerdict};
 use crate::lineage_envelope::{EnvelopeTaintStatus, extract_hardware_envelope};
+use crate::lineage_five_plane::append_five_plane_markdown_table;
 use crate::observation_log::ObservationRecord;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -177,6 +178,7 @@ fn render_tldr(
             write_edge_bullet(&mut out, edge);
         }
     }
+    append_five_plane_markdown_table(&mut out, edges);
     out
 }
 
@@ -297,6 +299,7 @@ fn render_writeup(
             write_edge_bullet(&mut out, edge);
         }
     }
+    append_five_plane_markdown_table(&mut out, edges);
     out
 }
 
